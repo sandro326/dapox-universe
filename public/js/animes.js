@@ -470,192 +470,120 @@ document.addEventListener("click", (evento) => {
 });
 
 /* ---------------------------------------------------------
-3. PLAYER DE VÍDEO OFICIAL (TRAILER) + 3 PLATAFORMAS EXTERNAS
+3. PLAYER DE VÍDEO OFICIAL (TRAILER) + FALLBACKS
 --------------------------------------------------------- */
+let playerFallbackTimer = null;
+
+function limparEstadoPlayerIframe() {
+    if (playerFallbackTimer) {
+        clearTimeout(playerFallbackTimer);
+        playerFallbackTimer = null;
+    }
+    const iframeEl = document.getElementById("player-youtube-iframe");
+    if (iframeEl) {
+        iframeEl.onload = null;
+        iframeEl.onerror = null;
+        iframeEl.src = "";
+    }
+}
+
+function ativarEmbedNoCookie(trailerId, tituloTexto, posterUrl) {
+    const iframeEl = document.getElementById("player-youtube-iframe");
+    const posterBtn = document.getElementById("player-poster-btn");
+    const fallbackBanner = document.getElementById("player-bot-fallback");
+    const noVideoEl = document.getElementById("player-no-video");
+
+    if (!iframeEl || !trailerId) return;
+
+    limparEstadoPlayerIframe();
+    if (noVideoEl) noVideoEl.style.display = "none";
+    if (posterBtn) posterBtn.style.display = "none";
+    if (fallbackBanner) fallbackBanner.hidden = true;
+
+    const embedUrl = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(trailerId)}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
+
+    iframeEl.referrerPolicy = "strict-origin-when-cross-origin";
+    iframeEl.title = `Trailer oficial de ${tituloTexto}`;
+    iframeEl.style.display = "block";
+    iframeEl.src = embedUrl;
+
+    iframeEl.onerror = () => {
+        if (fallbackBanner) fallbackBanner.hidden = false;
+    };
+
+    playerFallbackTimer = setTimeout(() => {
+        if (fallbackBanner) fallbackBanner.hidden = false;
+    }, 3500);
+
+    const posterImg = document.getElementById("player-poster-img");
+    if (posterImg && posterUrl) posterImg.src = posterUrl;
+}
+
 function criarModalPlayer() {
     if (document.getElementById("dapox-player-modal")) return;
 
     const modal = document.createElement("div");
     modal.id = "dapox-player-modal";
+    modal.className = "dapox-player-backdrop";
     modal.setAttribute("role", "dialog");
     modal.setAttribute("aria-modal", "true");
-    modal.style.cssText = `
-        position: fixed;
-        inset: 0;
-        background: rgba(5, 5, 13, 0.88);
-        backdrop-filter: blur(8px);
-        display: none;
-        align-items: center;
-        justify-content: center;
-        padding: 16px;
-        z-index: 200;
-    `;
 
     modal.innerHTML = `
-        <div id="dapox-player-box" style="
-            width: 100%;
-            max-width: 860px;
-            background: #121222;
-            border: 1px solid rgba(136, 85, 255, 0.35);
-            border-radius: 16px;
-            overflow: hidden;
-            box-shadow: 0 24px 70px rgba(0, 0, 0, 0.75);
-        ">
-            <div style="
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                padding: 14px 18px;
-                background: #18182e;
-                border-bottom: 1px solid rgba(255,255,255,0.08);
-            ">
+        <div id="dapox-player-box" class="dapox-player-box">
+            <div class="dapox-player-header">
                 <div>
-                    <span style="font-size: 10px; letter-spacing: 2px; color: #a889ff; font-weight: 700;">DAPOX PLAYER • VÍDEO OFICIAL</span>
-                    <h3 id="player-anime-title" style="font-size: 17px; margin-top: 2px;">Título do Anime</h3>
+                    <span class="dapox-player-kicker">DAPOX PLAYER • VÍDEO OFICIAL</span>
+                    <h3 id="player-anime-title" class="dapox-player-title">Título do Anime</h3>
                 </div>
-                <button type="button" id="player-close-btn" data-sakuga="rebound" style="
-                    background: rgba(255,255,255,0.08);
-                    color: #fff;
-                    border: 1px solid rgba(255,255,255,0.14);
-                    border-radius: 8px;
-                    padding: 7px 13px;
-                    font-size: 12px;
-                    font-weight: 700;
-                    cursor: pointer;
-                ">✕ Fechar</button>
+                <button type="button" id="player-close-btn" class="dapox-player-close" data-sakuga="rebound">✕ Fechar</button>
             </div>
 
-            <div style="padding: 16px 18px;">
-                <div id="player-video-wrapper" style="
-                    position: relative;
-                    aspect-ratio: 16 / 9;
-                    background: #070710;
-                    border-radius: 12px;
-                    overflow: hidden;
-                    border: 1px solid rgba(255,255,255,0.08);
-                ">
+            <div class="dapox-player-body">
+                <div id="player-video-wrapper" class="dapox-player-stage">
+                    <button type="button" id="player-poster-btn" class="dapox-player-poster" aria-label="Carregar trailer no YouTube">
+                        <img id="player-poster-img" src="" alt="" loading="lazy">
+                        <span class="dapox-player-play-chip">▶ Carregar trailer (youtube-nocookie)</span>
+                    </button>
+
                     <iframe
                         id="player-youtube-iframe"
+                        class="dapox-player-iframe"
                         src=""
                         title="Vídeo oficial do anime"
-                        style="width: 100%; height: 100%; border: 0; display: block;"
+                        referrerpolicy="strict-origin-when-cross-origin"
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                         allowfullscreen
                     ></iframe>
 
-                    <div id="player-no-video" style="
-                        display: none;
-                        position: absolute;
-                        inset: 0;
-                        flex-direction: column;
-                        align-items: center;
-                        justify-content: center;
-                        gap: 12px;
-                        padding: 20px;
-                        text-align: center;
-                        background: radial-gradient(circle at center, #1b1b34, #090914);
-                    ">
-                        <p style="font-size: 14px; color: #d5d5ea; max-width: 420px;">
-                            Este título não possui trailer embutido disponível na API. Podes assistir diretamente numa das plataformas abaixo:
-                        </p>
-                        <a id="player-fallback-digital" href="#" target="_blank" rel="noopener noreferrer" data-sakuga="impact" style="
-                            background: #8855ff;
-                            color: #fff;
-                            padding: 9px 16px;
-                            border-radius: 8px;
-                            font-size: 13px;
-                            font-weight: 700;
-                        ">Abrir no AnimesDigital →</a>
+                    <div id="player-no-video" class="dapox-player-empty">
+                        <p>Este título não possui trailer embutido disponível na API. Podes abrir diretamente no YouTube ou numa das plataformas abaixo:</p>
+                        <div class="dapox-player-empty-actions">
+                            <a id="player-fallback-youtube" href="#" target="_blank" rel="noopener noreferrer" class="dapox-btn-primary">Abrir no YouTube ↗</a>
+                            <a id="player-fallback-digital" href="#" target="_blank" rel="noopener noreferrer" class="dapox-btn-secondary">Abrir no AnimesDigital →</a>
+                        </div>
                     </div>
                 </div>
 
-                <div style="
-                    display: flex;
-                    flex-wrap: wrap;
-                    align-items: center;
-                    justify-content: space-between;
-                    gap: 10px;
-                    margin-top: 12px;
-                    padding: 10px 12px;
-                    border-radius: 10px;
-                    background: #17172b;
-                    border: 1px solid rgba(255,255,255,0.06);
-                ">
-                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                        <label for="player-ep-select" style="font-size: 12px; color: #a5a5bb; font-weight: 600;">Episódio:</label>
-                        <select id="player-ep-select" style="
-                            background: #22223d;
-                            color: #fff;
-                            border: 1px solid rgba(255,255,255,0.14);
-                            border-radius: 7px;
-                            padding: 5px 10px;
-                            font-size: 12px;
-                        "></select>
-                        <button type="button" id="player-mark-watched-btn" data-sakuga="rebound" style="
-                            background: rgba(136, 85, 255, 0.2);
-                            color: #dfd3ff;
-                            border: 1px solid rgba(136, 85, 255, 0.45);
-                            border-radius: 7px;
-                            padding: 5px 11px;
-                            font-size: 12px;
-                            font-weight: 600;
-                            cursor: pointer;
-                        ">✓ Marcar Ep. visto na Jornada</button>
-                    </div>
-
-                    <span id="player-journey-feedback" style="font-size: 11px; color: #8be0a4; font-weight: 600;"></span>
+                <div id="player-bot-fallback" class="dapox-player-fallback-banner" hidden>
+                    <span>Se o YouTube pedir confirmação de sessão/bot nesta rede (IP de nuvem):</span>
+                    <a id="player-direct-youtube-link" href="#" target="_blank" rel="noopener noreferrer" class="dapox-btn-youtube">Ver trailer no YouTube ↗</a>
                 </div>
 
-                <div style="
-                    display: flex;
-                    flex-wrap: wrap;
-                    align-items: center;
-                    justify-content: space-between;
-                    gap: 10px;
-                    margin-top: 10px;
-                    padding: 10px 12px;
-                    border-radius: 9px;
-                    background: rgba(255, 255, 255, 0.03);
-                    border: 1px dashed rgba(255, 255, 255, 0.12);
-                ">
-                    <span style="font-size: 12px; color: #c4c4d8;">
-                        Assistir episódios completos em:
-                    </span>
+                <div class="dapox-player-controls">
+                    <div class="dapox-player-ep-group">
+                        <label for="player-ep-select">Episódio:</label>
+                        <select id="player-ep-select" class="dapox-player-select"></select>
+                        <button type="button" id="player-mark-watched-btn" class="dapox-player-mark-btn" data-sakuga="rebound">✓ Marcar Ep. visto na Jornada</button>
+                    </div>
+                    <span id="player-journey-feedback" class="dapox-player-feedback"></span>
+                </div>
 
-                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                        <a id="ext-link-animesdigital" href="https://animesdigital.org/index/" target="_blank" rel="noopener noreferrer" data-sakuga="impact" style="
-                            padding: 6px 13px;
-                            border-radius: 7px;
-                            background: linear-gradient(135deg, #8855ff, #6b38f5);
-                            border: 1px solid rgba(190, 160, 255, 0.75);
-                            color: #ffffff;
-                            font-size: 12px;
-                            font-weight: 800;
-                            box-shadow: 0 4px 14px rgba(136, 85, 255, 0.45);
-                            text-decoration: none;
-                        ">★ AnimesDigital (Recomendado) ↗</a>
-
-                        <a id="ext-link-animesonline" href="https://animesonline.io/" target="_blank" rel="noopener noreferrer" data-sakuga="rebound" style="
-                            padding: 5px 11px;
-                            border-radius: 6px;
-                            background: rgba(136, 85, 255, 0.16);
-                            border: 1px solid rgba(136, 85, 255, 0.42);
-                            color: #d7c4ff;
-                            font-size: 11px;
-                            font-weight: 700;
-                            text-decoration: none;
-                        ">AnimesOnline ↗</a>
-
-                        <a id="ext-link-crunchyroll" href="https://www.crunchyroll.com/pt-br" target="_blank" rel="noopener noreferrer" data-sakuga="rebound" style="
-                            padding: 5px 11px;
-                            border-radius: 6px;
-                            background: rgba(244, 117, 33, 0.16);
-                            border: 1px solid rgba(244, 117, 33, 0.4);
-                            color: #ffb07c;
-                            font-size: 11px;
-                            font-weight: 700;
-                            text-decoration: none;
-                        ">Crunchyroll (Pago) ↗</a>
+                <div class="dapox-player-platforms">
+                    <span>Assistir episódios completos em:</span>
+                    <div class="dapox-player-platform-links">
+                        <a id="ext-link-animesdigital" href="https://animesdigital.org/index/" target="_blank" rel="noopener noreferrer" data-sakuga="impact" class="ext-link-digital">★ AnimesDigital (Recomendado) ↗</a>
+                        <a id="ext-link-animesonline" href="https://animesonline.io/" target="_blank" rel="noopener noreferrer" data-sakuga="rebound" class="ext-link-online">AnimesOnline ↗</a>
+                        <a id="ext-link-crunchyroll" href="https://www.crunchyroll.com/pt-br" target="_blank" rel="noopener noreferrer" data-sakuga="rebound" class="ext-link-crunchy">Crunchyroll (Pago) ↗</a>
                     </div>
                 </div>
             </div>
@@ -669,6 +597,12 @@ function criarModalPlayer() {
     });
 
     document.getElementById("player-close-btn").addEventListener("click", fecharPlayer);
+
+    document.getElementById("player-poster-btn").addEventListener("click", () => {
+        if (!animeAtivoPlayer?.trailer?.id) return;
+        const titulo = animeAtivoPlayer.title.english || animeAtivoPlayer.title.romaji;
+        ativarEmbedNoCookie(animeAtivoPlayer.trailer.id, titulo, animeAtivoPlayer.coverImage?.large || "");
+    });
 
     document.getElementById("player-ep-select").addEventListener("change", (e) => {
         episodioAtivoPlayer = Number(e.target.value);
@@ -713,6 +647,7 @@ async function sincronizarEpisodioNaJornada(anime, numeroEpisodio) {
 
 function abrirPlayerAnime(anime) {
     criarModalPlayer();
+    limparEstadoPlayerIframe();
     animeAtivoPlayer = anime;
 
     const tituloTexto = anime.title.english || anime.title.romaji;
@@ -726,7 +661,12 @@ function abrirPlayerAnime(anime) {
     const modal = document.getElementById("dapox-player-modal");
     const tituloEl = document.getElementById("player-anime-title");
     const iframeEl = document.getElementById("player-youtube-iframe");
+    const posterBtn = document.getElementById("player-poster-btn");
+    const posterImg = document.getElementById("player-poster-img");
     const noVideoEl = document.getElementById("player-no-video");
+    const fallbackBanner = document.getElementById("player-bot-fallback");
+    const directYtLink = document.getElementById("player-direct-youtube-link");
+    const fallbackYtEl = document.getElementById("player-fallback-youtube");
     const fallbackDigitalEl = document.getElementById("player-fallback-digital");
     const epSelect = document.getElementById("player-ep-select");
     const feedback = document.getElementById("player-journey-feedback");
@@ -738,26 +678,36 @@ function abrirPlayerAnime(anime) {
     if (tituloEl) tituloEl.textContent = tituloTexto;
     if (feedback) feedback.textContent = "";
 
-    const urlAnimesDigital = `https://animesdigital.org/index/`;
+    const urlAnimesDigital = "https://animesdigital.org/index/";
     const urlAnimesOnline = `https://animesonline.io/?s=${tituloEncoded}`;
     const urlCrunchy = `https://www.crunchyroll.com/pt-br/search?q=${tituloEncoded}`;
+    const temTrailerYoutube = Boolean(anime.trailer && anime.trailer.site === "youtube" && anime.trailer.id);
+    const urlYoutubeWatch = temTrailerYoutube
+        ? `https://www.youtube.com/watch?v=${encodeURIComponent(anime.trailer.id)}`
+        : `https://www.youtube.com/results?search_query=${encodeURIComponent(`${tituloTexto} official trailer`)}`;
 
     if (linkAnimesDigital) linkAnimesDigital.href = urlAnimesDigital;
     if (linkAnimesOnline) linkAnimesOnline.href = urlAnimesOnline;
     if (linkCrunchy) linkCrunchy.href = urlCrunchy;
     if (fallbackDigitalEl) fallbackDigitalEl.href = urlAnimesDigital;
+    if (fallbackYtEl) fallbackYtEl.href = urlYoutubeWatch;
+    if (directYtLink) directYtLink.href = urlYoutubeWatch;
 
-    if (anime.trailer && anime.trailer.site === "youtube" && anime.trailer.id) {
-        if (iframeEl) {
-            iframeEl.src = `https://www.youtube-nocookie.com/embed/${anime.trailer.id}?autoplay=1&rel=0`;
-            iframeEl.style.display = "block";
-        }
+    if (fallbackBanner) fallbackBanner.hidden = !temTrailerYoutube;
+
+    if (temTrailerYoutube) {
+        if (iframeEl) iframeEl.style.display = "none";
         if (noVideoEl) noVideoEl.style.display = "none";
-    } else {
-        if (iframeEl) {
-            iframeEl.src = "";
-            iframeEl.style.display = "none";
+        if (posterBtn) {
+            if (posterImg) {
+                posterImg.src = anime.coverImage?.large || "";
+                posterImg.alt = `Capa de ${tituloTexto}`;
+            }
+            posterBtn.style.display = "flex";
         }
+    } else {
+        if (iframeEl) iframeEl.style.display = "none";
+        if (posterBtn) posterBtn.style.display = "none";
         if (noVideoEl) noVideoEl.style.display = "flex";
     }
 
@@ -776,9 +726,8 @@ function abrirPlayerAnime(anime) {
 }
 
 function fecharPlayer() {
+    limparEstadoPlayerIframe();
     const modal = document.getElementById("dapox-player-modal");
-    const iframeEl = document.getElementById("player-youtube-iframe");
-    if (iframeEl) iframeEl.src = "";
     if (modal) modal.style.display = "none";
 }
 
