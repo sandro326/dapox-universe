@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DAPOX — CV Anime</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        [hidden] {
+            display: none !important;
+        }
+        .auth-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.72);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            padding: 16px;
+        }
+        .auth-modal-backdrop.is-open {
+            display: flex;
+        }
+        .auth-modal {
+            width: 100%;
+            max-width: 420px;
+            background: #14161f;
+            color: #f5f7ff;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 14px;
+            padding: 24px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+        }
+        .auth-modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
+        .auth-modal-header h3 {
+            margin: 0;
+            font-size: 1.25rem;
+        }
+        .auth-close-btn {
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: inherit;
+            border-radius: 8px;
+            width: 32px;
+            height: 32px;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+        .auth-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+        .auth-tab {
+            flex: 1;
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            background: transparent;
+            color: inherit;
+            cursor: pointer;
+        }
+        .auth-tab.is-active {
+            background: rgba(255, 255, 255, 0.14);
+            font-weight: 600;
+        }
+        .auth-form {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .auth-form[hidden] {
+            display: none;
+        }
+        .auth-form label {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            font-size: 0.9rem;
+        }
+        .auth-form input {
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            background: rgba(0, 0, 0, 0.35);
+            color: #fff;
+        }
+        .auth-feedback {
+            min-height: 20px;
+            margin: 12px 0 0;
+            font-size: 0.88rem;
+        }
+        .auth-user-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            padding: 8px 14px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            background: rgba(255, 255, 255, 0.1);
+            color: #ffffff;
+            cursor: pointer;
+        }
+        .auth-user-badge.is-saved {
+            border-style: dashed;
+            opacity: 0.95;
+        }
+        .auth-logout-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 8px 15px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            background: rgba(255, 255, 255, 0.14);
+            color: #ffffff;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s ease, border-color 0.2s ease;
+        }
+        .auth-logout-btn:hover {
+            background: rgba(255, 92, 92, 0.26);
+            border-color: rgba(255, 120, 120, 0.65);
+            color: #ffffff;
+        }
+
+        /* =========================================================
+           SELETOR DE LAYOUTS (TEMAS DO UTILIZADOR)
+        ========================================================= */
+        .layout-select {
+            background: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            border-radius: 10px;
+            padding: 8px 12px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            outline: none;
+        }
+        .layout-select option {
+            background: #14161f;
+            color: #ffffff;
+        }
+
+        /* Layout: Ilha Clara */
+        body[data-layout="claro"] {
+            background: #f4f6fb;
+            color: #161822;
+        }
+        body[data-layout="claro"] .header {
+            background: rgba(255, 255, 255, 0.92);
+            border-bottom: 1px solid rgba(22, 24, 34, 0.08);
+        }
+        body[data-layout="claro"] .logo,
+        body[data-layout="claro"] .navigation a {
+            color: #161822;
+        }
+        body[data-layout="claro"] .layout-select,
+        body[data-layout="claro"] .search-button,
+        body[data-layout="claro"] .auth-user-badge,
+        body[data-layout="claro"] .auth-logout-btn {
+            background: rgba(22, 24, 34, 0.08);
+            color: #161822;
+            border-color: rgba(22, 24, 34, 0.2);
+        }
+        body[data-layout="claro"] .anime-card,
+        body[data-layout="claro"] .journey-item {
+            background: #ffffff;
+            color: #161822;
+            border-color: rgba(22, 24, 34, 0.1);
+            box-shadow: 0 8px 24px rgba(22, 24, 34, 0.06);
+        }
+        body[data-layout="claro"] .footer {
+            background: #e9edf5;
+            color: #161822;
+        }
+
+        /* Layout: Grela Compacta */
+        body[data-layout="compacto"] .anime-grid {
+            grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+            gap: 14px;
+        }
+        body[data-layout="compacto"] .anime-info {
+            padding: 10px 12px;
+        }
+        body[data-layout="compacto"] .anime-info h3 {
+            font-size: 0.95rem;
+        }
+        body[data-layout="compacto"] .anime-meta-row {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 6px;
+        }
+    </style>
+</head>
+<body data-layout="neon">
+    <div class="sakuga-progress" aria-hidden="true">
+        <div class="sakuga-progress-bar" id="sakuga-progress-bar"></div>
+    </div>
+
+    <header class="header">
+        <a href="#inicio" class="logo" data-sakuga="rebound">
+            <div>DAPOX<span>.</span></div>
+            <small class="logo-sub">CV Anime</small>
+        </a>
+
+        <nav class="navigation">
+            <a href="#inicio" data-sakuga="rebound">Início</a>
+            <a href="#explorar" data-sakuga="rebound">Explorar</a>
+            <a href="#jornada" data-sakuga="rebound">Minha jornada</a>
+            <a href="#comunidade" data-sakuga="rebound">Comunidade</a>
+        </nav>
+
+        <div class="header-actions">
+            <select id="layout-selector" class="layout-select" aria-label="Escolher layout">
+                <option value="neon">Morabeza Neon</option>
+                <option value="claro">Ilha Clara</option>
+                <option value="compacto">Grela Compacta</option>
+            </select>
+            <button type="button" class="search-button" id="open-search-btn" data-sakuga="rebound">Pesquisar</button>
+            <button type="button" class="auth-user-badge" id="auth-user-badge" hidden></button>
+            <button type="button" class="login-button" id="open-auth-btn" data-sakuga="impact">Entrar</button>
+            <button type="button" class="auth-logout-btn" id="logout-btn" data-sakuga="rebound" hidden>Sair</button>
+        </div>
+    </header>
+
+    <main id="inicio">
+        <section class="hero">
+            <div class="hero-backdrop-fx" aria-hidden="true"></div>
+            <div class="hero-content">
+                <span class="hero-label">DAPOX • CV ANIME</span>
+                <h1>Onde a morabeza encontra <span>grandes universos de anime.</span></h1>
+                <p>Descobre novos universos, acompanha os teus animes favoritos e constrói a tua jornada com o espírito de Cabo Verde.</p>
+                <div class="hero-buttons">
+                    <a href="#explorar" class="primary-button" data-sakuga="impact">Explorar animes</a>
+                    <a href="#jornada" class="secondary-button" data-sakuga="rebound">Minha jornada</a>
+                </div>
+            </div>
+        </section>
+
+        <section class="section" id="explorar">
+            <div class="section-heading">
+                <div>
+                    <span class="section-label">DESCOBRE</span>
+                    <h2>Animes em destaque</h2>
+                </div>
+                <a href="#explorar" id="toggle-all-catalog" data-sakuga="rebound">Ver catálogo &rarr;</a>
+            </div>
+
+            <div class="catalog-toolbar">
+                <input
+                    type="search"
+                    id="anime-search-input"
+                    class="catalog-search"
+                    placeholder="Pesquisar anime por título..."
+                    aria-label="Pesquisar anime por título"
+                >
+
+                <div class="genre-filters" role="group" aria-label="Filtrar por género">
+                    <button type="button" class="genre-chip is-active" data-genre="todos" data-sakuga="rebound">Todos</button>
+                    <button type="button" class="genre-chip" data-genre="acao" data-sakuga="rebound">Ação</button>
+                    <button type="button" class="genre-chip" data-genre="fantasia" data-sakuga="rebound">Fantasia</button>
+                    <button type="button" class="genre-chip" data-genre="aventura" data-sakuga="rebound">Aventura</button>
+                    <button type="button" class="genre-chip" data-genre="drama" data-sakuga="rebound">Drama</button>
+                </div>
+
+                <label class="sakuga-toggle" title="Ativar ou desativar acesso rápido no cartão">
+                    <input type="checkbox" id="direct-mode-toggle" checked>
+                    <span class="sakuga-toggle-track"></span>
+                    <span>Acesso rápido</span>
+                </label>
+            </div>
+
+            <div class="anime-grid" id="anime-list"></div>
+        </section>
+
+        <section class="section journey" id="jornada">
+            <span class="section-label">A TUA LISTA</span>
+            <h2>Minha jornada</h2>
+            <p>Guarda o que estás a ver, o que já terminaste e o que planeias assistir a seguir.</p>
+
+            <div class="journey-tabs" role="tablist" aria-label="Estados da jornada">
+                <button type="button" class="journey-tab is-active" data-status="todos" data-sakuga="rebound">Todos</button>
+                <button type="button" class="journey-tab" data-status="a_assistir" data-sakuga="rebound">A assistir</button>
+                <button type="button" class="journey-tab" data-status="concluido" data-sakuga="rebound">Concluído</button>
+                <button type="button" class="journey-tab" data-status="na_lista" data-sakuga="rebound">Na lista</button>
+                <button type="button" class="journey-tab" data-status="pausado" data-sakuga="rebound">Pausado</button>
+            </div>
+
+            <div class="journey-list" id="journey-list"></div>
+
+            <a href="#explorar" class="primary-button" data-sakuga="impact">Começar a jornada</a>
+        </section>
+
+        <section class="section community" id="comunidade">
+            <span class="section-label">COMUNIDADE</span>
+            <h2>Feito para fãs de anime</h2>
+            <p>Partilha opiniões, descobre recomendações e faz parte de um espaço criado para a comunidade de Cabo Verde.</p>
+            <a href="#inicio" class="secondary-button" data-sakuga="rebound">Explorar comunidade</a>
+        </section>
+    </main>
+
+    <div class="auth-modal-backdrop" id="auth-modal" aria-hidden="true">
+        <div class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+            <div class="auth-modal-header">
+                <h3 id="auth-modal-title">Conta DAPOX</h3>
+                <button type="button" class="auth-close-btn" id="close-auth-btn" aria-label="Fechar">&times;</button>
+            </div>
+
+            <div class="auth-tabs" role="tablist">
+                <button type="button" class="auth-tab is-active" id="tab-login" data-auth-tab="login">Entrar</button>
+                <button type="button" class="auth-tab" id="tab-register" data-auth-tab="register">Criar conta</button>
+            </div>
+
+            <form class="auth-form" id="login-form">
+                <label>
+                    Email ou utilizador
+                    <input type="text" id="login-identifier" name="identificador" required autocomplete="username">
+                </label>
+                <label>
+                    Palavra-passe
+                    <input type="password" id="login-password" name="password" required autocomplete="current-password">
+                </label>
+                <button type="submit" class="primary-button">Entrar</button>
+            </form>
+
+            <form class="auth-form" id="register-form" hidden>
+                <label>
+                    Nome de utilizador
+                    <input type="text" id="register-username" name="username" minlength="3" maxlength="60" required autocomplete="username">
+                </label>
+                <label>
+                    Email
+                    <input type="email" id="register-email" name="email" required autocomplete="email">
+                </label>
+                <label>
+                    Palavra-passe
+                    <input type="password" id="register-password" name="password" minlength="6" required autocomplete="new-password">
+                </label>
+                <button type="submit" class="primary-button">Registar</button>
+            </form>
+
+            <p class="auth-feedback" id="auth-feedback" role="status"></p>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <div class="logo">
+            <div>DAPOX<span>.</span></div>
+            <small class="logo-sub">CV Anime</small>
+        </div>
+        <p>DAPOX — CV Anime. Todos os direitos reservados.</p>
+    </footer>
+
+    <script src="js/animes.js"></script>
+</body>
+</html>
