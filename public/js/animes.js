@@ -28,6 +28,81 @@ const loginForm = document.getElementById("login-form");
 const registerForm = document.getElementById("register-form");
 const authFeedback = document.getElementById("auth-feedback");
 
+const CATALOGO_FALLBACK = [
+    {
+        id: 1535,
+        title: { english: "Death Note", romaji: "Death Note" },
+        coverImage: { large: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1535-lawi9Q1Z8Q0.jpg" },
+        genres: ["Drama", "Mystery"],
+        averageScore: 84,
+        episodes: 37,
+        trailer: { id: "NlkrR1J7nL8", site: "youtube" }
+    },
+    {
+        id: 16498,
+        title: { english: "Attack on Titan", romaji: "Shingeki no Kyojin" },
+        coverImage: { large: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx16498-C6FPmnts9Zwk.jpg" },
+        genres: ["Action", "Drama"],
+        averageScore: 85,
+        episodes: 25,
+        trailer: { id: "LHtdmFjoRA0", site: "youtube" }
+    },
+    {
+        id: 113415,
+        title: { english: "Jujutsu Kaisen", romaji: "Jujutsu Kaisen" },
+        coverImage: { large: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx113415-lhK4t0J1g2W6.jpg" },
+        genres: ["Action", "Fantasy"],
+        averageScore: 85,
+        episodes: 24,
+        trailer: { id: "pkKu9hLT-t8", site: "youtube" }
+    },
+    {
+        id: 101922,
+        title: { english: "Demon Slayer: Kimetsu no Yaiba", romaji: "Kimetsu no Yaiba" },
+        coverImage: { large: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx101922-Wqe4m2L1g2W6.jpg" },
+        genres: ["Action", "Adventure"],
+        averageScore: 84,
+        episodes: 26,
+        trailer: { id: "VQGCKyvzIM4", site: "youtube" }
+    },
+    {
+        id: 151807,
+        title: { english: "Solo Leveling", romaji: "Ore dake Level Up na Ken" },
+        coverImage: { large: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx151807-m2L1g2W6.jpg" },
+        genres: ["Action", "Adventure"],
+        averageScore: 83,
+        episodes: 12,
+        trailer: { id: "odRF4a1e0A8", site: "youtube" }
+    },
+    {
+        id: 21,
+        title: { english: "One Piece", romaji: "ONE PIECE" },
+        coverImage: { large: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21-YCDoj1P6o5.jpg" },
+        genres: ["Action", "Adventure"],
+        averageScore: 88,
+        episodes: 1100,
+        trailer: { id: "MCb13IRIEMb", site: "youtube" }
+    },
+    {
+        id: 20,
+        title: { english: "Naruto", romaji: "NARUTO" },
+        coverImage: { large: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx20-YCDoj1P6o5.jpg" },
+        genres: ["Action", "Adventure"],
+        averageScore: 80,
+        episodes: 220,
+        trailer: { id: "j2hiC9_Q7w4", site: "youtube" }
+    },
+    {
+        id: 223,
+        title: { english: "Dragon Ball", romaji: "Dragon Ball" },
+        coverImage: { large: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx223-YCDoj1P6o5.jpg" },
+        genres: ["Action", "Adventure"],
+        averageScore: 80,
+        episodes: 153,
+        trailer: { id: "sxif1c6N2w0", site: "youtube" }
+    }
+];
+
 let catalogoBase = [];
 let resultadosPesquisaRemota = [];
 let generoAtual = "todos";
@@ -470,15 +545,9 @@ document.addEventListener("click", (evento) => {
 });
 
 /* ---------------------------------------------------------
-3. PLAYER DE VÍDEO OFICIAL (TRAILER) + FALLBACKS
+3. PLAYER DE VÍDEO OFICIAL (ABERTURA DIRETA DO TRAILER)
 --------------------------------------------------------- */
-let playerFallbackTimer = null;
-
 function limparEstadoPlayerIframe() {
-    if (playerFallbackTimer) {
-        clearTimeout(playerFallbackTimer);
-        playerFallbackTimer = null;
-    }
     const iframeEl = document.getElementById("player-youtube-iframe");
     if (iframeEl) {
         iframeEl.onload = null;
@@ -487,18 +556,14 @@ function limparEstadoPlayerIframe() {
     }
 }
 
-function ativarEmbedNoCookie(trailerId, tituloTexto, posterUrl) {
+function carregarTrailerDireto(trailerId, tituloTexto) {
     const iframeEl = document.getElementById("player-youtube-iframe");
-    const posterBtn = document.getElementById("player-poster-btn");
-    const fallbackBanner = document.getElementById("player-bot-fallback");
     const noVideoEl = document.getElementById("player-no-video");
 
     if (!iframeEl || !trailerId) return;
 
     limparEstadoPlayerIframe();
     if (noVideoEl) noVideoEl.style.display = "none";
-    if (posterBtn) posterBtn.style.display = "none";
-    if (fallbackBanner) fallbackBanner.hidden = true;
 
     const embedUrl = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(trailerId)}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
 
@@ -506,17 +571,6 @@ function ativarEmbedNoCookie(trailerId, tituloTexto, posterUrl) {
     iframeEl.title = `Trailer oficial de ${tituloTexto}`;
     iframeEl.style.display = "block";
     iframeEl.src = embedUrl;
-
-    iframeEl.onerror = () => {
-        if (fallbackBanner) fallbackBanner.hidden = false;
-    };
-
-    playerFallbackTimer = setTimeout(() => {
-        if (fallbackBanner) fallbackBanner.hidden = false;
-    }, 3500);
-
-    const posterImg = document.getElementById("player-poster-img");
-    if (posterImg && posterUrl) posterImg.src = posterUrl;
 }
 
 function criarModalPlayer() {
@@ -540,11 +594,6 @@ function criarModalPlayer() {
 
             <div class="dapox-player-body">
                 <div id="player-video-wrapper" class="dapox-player-stage">
-                    <button type="button" id="player-poster-btn" class="dapox-player-poster" aria-label="Carregar trailer no YouTube">
-                        <img id="player-poster-img" src="" alt="" loading="lazy">
-                        <span class="dapox-player-play-chip">▶ Carregar trailer (youtube-nocookie)</span>
-                    </button>
-
                     <iframe
                         id="player-youtube-iframe"
                         class="dapox-player-iframe"
@@ -562,11 +611,6 @@ function criarModalPlayer() {
                             <a id="player-fallback-digital" href="#" target="_blank" rel="noopener noreferrer" class="dapox-btn-secondary">Abrir no AnimesDigital →</a>
                         </div>
                     </div>
-                </div>
-
-                <div id="player-bot-fallback" class="dapox-player-fallback-banner" hidden>
-                    <span>Se o YouTube pedir confirmação de sessão/bot nesta rede (IP de nuvem):</span>
-                    <a id="player-direct-youtube-link" href="#" target="_blank" rel="noopener noreferrer" class="dapox-btn-youtube">Ver trailer no YouTube ↗</a>
                 </div>
 
                 <div class="dapox-player-controls">
@@ -597,12 +641,6 @@ function criarModalPlayer() {
     });
 
     document.getElementById("player-close-btn").addEventListener("click", fecharPlayer);
-
-    document.getElementById("player-poster-btn").addEventListener("click", () => {
-        if (!animeAtivoPlayer?.trailer?.id) return;
-        const titulo = animeAtivoPlayer.title.english || animeAtivoPlayer.title.romaji;
-        ativarEmbedNoCookie(animeAtivoPlayer.trailer.id, titulo, animeAtivoPlayer.coverImage?.large || "");
-    });
 
     document.getElementById("player-ep-select").addEventListener("change", (e) => {
         episodioAtivoPlayer = Number(e.target.value);
@@ -661,11 +699,7 @@ function abrirPlayerAnime(anime) {
     const modal = document.getElementById("dapox-player-modal");
     const tituloEl = document.getElementById("player-anime-title");
     const iframeEl = document.getElementById("player-youtube-iframe");
-    const posterBtn = document.getElementById("player-poster-btn");
-    const posterImg = document.getElementById("player-poster-img");
     const noVideoEl = document.getElementById("player-no-video");
-    const fallbackBanner = document.getElementById("player-bot-fallback");
-    const directYtLink = document.getElementById("player-direct-youtube-link");
     const fallbackYtEl = document.getElementById("player-fallback-youtube");
     const fallbackDigitalEl = document.getElementById("player-fallback-digital");
     const epSelect = document.getElementById("player-ep-select");
@@ -691,23 +725,11 @@ function abrirPlayerAnime(anime) {
     if (linkCrunchy) linkCrunchy.href = urlCrunchy;
     if (fallbackDigitalEl) fallbackDigitalEl.href = urlAnimesDigital;
     if (fallbackYtEl) fallbackYtEl.href = urlYoutubeWatch;
-    if (directYtLink) directYtLink.href = urlYoutubeWatch;
-
-    if (fallbackBanner) fallbackBanner.hidden = !temTrailerYoutube;
 
     if (temTrailerYoutube) {
-        if (iframeEl) iframeEl.style.display = "none";
-        if (noVideoEl) noVideoEl.style.display = "none";
-        if (posterBtn) {
-            if (posterImg) {
-                posterImg.src = anime.coverImage?.large || "";
-                posterImg.alt = `Capa de ${tituloTexto}`;
-            }
-            posterBtn.style.display = "flex";
-        }
+        carregarTrailerDireto(anime.trailer.id, tituloTexto);
     } else {
         if (iframeEl) iframeEl.style.display = "none";
-        if (posterBtn) posterBtn.style.display = "none";
         if (noVideoEl) noVideoEl.style.display = "flex";
     }
 
@@ -864,8 +886,16 @@ async function carregarAnimes() {
     } catch (erro) {
         console.error("Erro ao carregar catálogo:", erro);
         definirProgresso(100);
-        animeList.innerHTML =
-            "<p>Não foi possível carregar os animes. Verifica a ligação à internet e tenta novamente.</p>";
+        catalogoBase = CATALOGO_FALLBACK.slice();
+        renderizarCatalogo();
+        const aviso = document.createElement("div");
+        aviso.className = "catalog-fallback-card";
+        aviso.innerHTML = `
+            <span>AniList indisponível no momento — a mostrar catálogo local de reserva.</span>
+            <button type="button" class="anime-direct-btn" id="retry-anilist-btn">Tentar AniList novamente</button>
+        `;
+        animeList.prepend(aviso);
+        document.getElementById("retry-anilist-btn")?.addEventListener("click", () => carregarAnimes());
     }
 }
 
@@ -973,8 +1003,7 @@ function renderizarCatalogo() {
             : "Sem nota";
 
         const acoesCard = document.createElement("div");
-        acoesCard.style.display = "flex";
-        acoesCard.style.gap = "6px";
+        acoesCard.className = "anime-card-actions";
 
         const btnJornada = document.createElement("button");
         btnJornada.type = "button";
@@ -1299,3 +1328,145 @@ journeyTabs.forEach((tab) => {
 
 verificarSessaoAtual();
 carregarAnimes();
+
+
+/* ---------------------------------------------------------
+8. SPLASH SCREEN (3.5s) + NAVEGAÇÃO MOBILE FIXA
+--------------------------------------------------------- */
+(function initSplashAndMobileUX() {
+    const splash = document.getElementById("dapox-splash");
+    const splashBar = document.getElementById("dapox-splash-bar");
+    const skipBtn = document.getElementById("dapox-splash-skip");
+    const replayBtn = document.getElementById("replay-splash-btn");
+
+    const mobileSearchBtn = document.getElementById("mobile-search-icon-btn");
+    const mobileProfileBtn = document.getElementById("mobile-profile-icon-btn");
+    const settingsModal = document.getElementById("settings-modal");
+    const closeSettingsBtn = document.getElementById("close-settings-btn");
+    const mobileLayoutSelect = document.getElementById("mobile-layout-selector");
+    const mobileLogoutBtn = document.getElementById("mobile-logout-btn");
+    const bottomNavItems = document.querySelectorAll(".mobile-nav-item");
+
+    let splashTimeout = null;
+
+    function fecharSplash() {
+        if (splashTimeout) {
+            clearTimeout(splashTimeout);
+            splashTimeout = null;
+        }
+        if (splash) {
+            splash.classList.add("is-done");
+            splash.setAttribute("aria-hidden", "true");
+        }
+        document.body.classList.remove("is-splash-active");
+    }
+
+    function iniciarSplash() {
+        if (!splash) return;
+        document.body.classList.add("is-splash-active");
+        splash.classList.remove("is-done");
+        splash.setAttribute("aria-hidden", "false");
+        if (splashBar) {
+            splashBar.style.transition = "none";
+            splashBar.style.width = "0%";
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    splashBar.style.transition = "width 3.1s cubic-bezier(0.2, 0.8, 0.2, 1)";
+                    splashBar.style.width = "100%";
+                });
+            });
+        }
+        splashTimeout = setTimeout(fecharSplash, 3500);
+    }
+
+    if (skipBtn) skipBtn.addEventListener("click", fecharSplash);
+    if (replayBtn) {
+        replayBtn.addEventListener("click", () => {
+            if (settingsModal) {
+                settingsModal.classList.remove("is-open");
+                settingsModal.setAttribute("aria-hidden", "true");
+            }
+            iniciarSplash();
+        });
+    }
+
+    if (mobileSearchBtn) {
+        mobileSearchBtn.addEventListener("click", () => {
+            const sec = document.getElementById("explorar");
+            if (sec) sec.scrollIntoView({ behavior: "smooth" });
+            if (searchInput) setTimeout(() => searchInput.focus(), 250);
+        });
+    }
+
+    if (mobileProfileBtn) {
+        mobileProfileBtn.addEventListener("click", () => {
+            if (utilizadorAtual) {
+                abrirModalAuth("login", `Sessão ativa como @${utilizadorAtual.username}.`, utilizadorAtual.username);
+            } else {
+                abrirModalAuth("login");
+            }
+        });
+    }
+
+    function abrirDefinicoes() {
+        if (mobileLayoutSelect && layoutSelector) {
+            mobileLayoutSelect.value = layoutSelector.value;
+        }
+        if (mobileLogoutBtn) {
+            mobileLogoutBtn.hidden = !utilizadorAtual;
+        }
+        if (settingsModal) {
+            settingsModal.classList.add("is-open");
+            settingsModal.setAttribute("aria-hidden", "false");
+        }
+    }
+
+    if (closeSettingsBtn && settingsModal) {
+        closeSettingsBtn.addEventListener("click", () => {
+            settingsModal.classList.remove("is-open");
+            settingsModal.setAttribute("aria-hidden", "true");
+        });
+        settingsModal.addEventListener("click", (e) => {
+            if (e.target === settingsModal) {
+                settingsModal.classList.remove("is-open");
+                settingsModal.setAttribute("aria-hidden", "true");
+            }
+        });
+    }
+
+    if (mobileLayoutSelect) {
+        mobileLayoutSelect.addEventListener("change", (e) => {
+            aplicarLayout(e.target.value);
+        });
+    }
+
+    if (mobileLogoutBtn && logoutBtn) {
+        mobileLogoutBtn.addEventListener("click", () => {
+            logoutBtn.click();
+            if (settingsModal) {
+                settingsModal.classList.remove("is-open");
+                settingsModal.setAttribute("aria-hidden", "true");
+            }
+        });
+    }
+
+    bottomNavItems.forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const target = btn.dataset.nav;
+            bottomNavItems.forEach((b) => b.classList.remove("is-active"));
+            btn.classList.add("is-active");
+
+            if (target === "inicio") {
+                window.scrollTo({ top: 0, behavior: "smooth" });
+            } else if (target === "catalogo") {
+                document.getElementById("explorar")?.scrollIntoView({ behavior: "smooth" });
+            } else if (target === "favoritos") {
+                document.getElementById("jornada")?.scrollIntoView({ behavior: "smooth" });
+            } else if (target === "definicoes") {
+                abrirDefinicoes();
+            }
+        });
+    });
+
+    iniciarSplash();
+})();
