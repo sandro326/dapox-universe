@@ -118,11 +118,24 @@ let tokenPesquisaAtual = 0;
 // Estado do player ativo
 let animeAtivoPlayer = null;
 let episodioAtivoPlayer = 1;
+let playerLoadTimer = null;
+let ultimoElementoFocoAntesPlayer = null;
 
 // Estado da sessão e da jornada carregada do MySQL via API
 let utilizadorAtual = null;
 let ultimoUsernameGuardado = localStorage.getItem("dapox_ultimo_username") || "";
 let minhaJornada = [];
+
+function obterTituloAnime(anime) {
+    if (!anime) return "Anime sem título";
+    if (typeof anime.title === "string" && anime.title.trim()) return anime.title.trim();
+    return (
+        anime.title?.english ||
+        anime.title?.romaji ||
+        anime.title?.native ||
+        "Anime sem título"
+    );
+}
 
 /* ---------------------------------------------------------
 0. SELETOR DE LAYOUTS (PERSISTÊNCIA NO NAVEGADOR)
@@ -302,7 +315,7 @@ async function guardarAnimeNaAPI(anime, estado = "a_assistir", episodiosVistos =
     const payload = {
         anime: {
             anilist_id: anime.id,
-            titulo: anime.title.english || anime.title.romaji,
+            titulo: obterTituloAnime(anime),
             capa_url: anime.coverImage?.large || null,
             total_episodios: typeof anime.episodes === "number" ? anime.episodes : null,
             nota_anilist: typeof anime.averageScore === "number" ? anime.averageScore : null
@@ -544,32 +557,119 @@ document.addEventListener("click", (evento) => {
     burst.addEventListener("animationend", () => burst.remove());
 });
 
+// Fecho global por tecla Escape (Player -> Auth -> Definições)
+document.addEventListener("keydown", (evento) => {
+    if (evento.key !== "Escape") return;
+
+    const playerModal = document.getElementById("dapox-player-modal");
+    if (playerModal && playerModal.classList.contains("is-open")) {
+        evento.preventDefault();
+        fecharPlayer();
+        return;
+    }
+
+    if (authModal && authModal.classList.contains("is-open")) {
+        evento.preventDefault();
+        fecharModalAuth();
+        return;
+    }
+
+    const settingsModal = document.getElementById("settings-modal");
+    if (settingsModal && settingsModal.classList.contains("is-open")) {
+        evento.preventDefault();
+        settingsModal.classList.remove("is-open");
+        settingsModal.setAttribute("aria-hidden", "true");
+    }
+});
+
 /* ---------------------------------------------------------
 3. PLAYER DE VÍDEO OFICIAL (ABERTURA DIRETA DO TRAILER)
 --------------------------------------------------------- */
 function limparEstadoPlayerIframe() {
+    if (playerLoadTimer) {
+        clearTimeout(playerLoadTimer);
+        playerLoadTimer = null;
+    }
     const iframeEl = document.getElementById("player-youtube-iframe");
+    const loadingEl = document.getElementById("player-loading");
+    if (loadingEl) loadingEl.classList.remove("is-visible");
     if (iframeEl) {
         iframeEl.onload = null;
         iframeEl.onerror = null;
-        iframeEl.src = "";
+        iframeEl.removeAttribute("src");
+        iframeEl.src = "about:blank";
+        iframeEl.style.display = "none";
+    }
+}
+
+function mostrarFallbackPlayer(mensagemExtra = "") {
+    const iframeEl = document.getElementById("player-youtube-iframe");
+    const loadingEl = document.getElementById("player-loading");
+    const noVideoEl = document.getElementById("player-no-video");
+
+    if (loadingEl) loadingEl.classList.remove("is-visible");
+    if (iframeEl) {
+        iframeEl.onload = null;
+        iframeEl.onerror = null;
+        iframeEl.style.display = "none";
+    }
+    if (noVideoEl) {
+        const p = noVideoEl.querySelector("p");
+        if (p && mensagemExtra) {
+            p.textContent = mensagemExtra;
+        }
+        noVideoEl.classList.add("is-visible");
     }
 }
 
 function carregarTrailerDireto(trailerId, tituloTexto) {
     const iframeEl = document.getElementById("player-youtube-iframe");
+    const loadingEl = document.getElementById("player-loading");
     const noVideoEl = document.getElementById("player-no-video");
 
-    if (!iframeEl || !trailerId) return;
+    const idLimpo = String(trailerId || "").trim();
+    if (!iframeEl || !idLimpo) {
+        mostrarFallbackPlayer();
+        return;
+    }
 
     limparEstadoPlayerIframe();
-    if (noVideoEl) noVideoEl.style.display = "none";
+    if (noVideoEl) noVideoEl.classList.remove("is-visible");
+    if (loadingEl) loadingEl.classList.add("is-visible");
 
-    const embedUrl = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(trailerId)}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
+    const embedUrl = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(idLimpo)}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
 
+    let carregou = false;
     iframeEl.referrerPolicy = "strict-origin-when-cross-origin";
     iframeEl.title = `Trailer oficial de ${tituloTexto}`;
     iframeEl.style.display = "block";
+
+    iframeEl.onload = () => {
+        carregou = true;
+        if (playerLoadTimer) {
+            clearTimeout(playerLoadTimer);
+            playerLoadTimer = null;
+        }
+        if (loadingEl) loadingEl.classList.remove("is-visible");
+    };
+
+    iframeEl.onerror = () => {
+        if (playerLoadTimer) {
+            clearTimeout(playerLoadTimer);
+            playerLoadTimer = null;
+        }
+        mostrarFallbackPlayer(
+            `Não foi possível carregar o trailer de "${tituloTexto}" no player embutido. Usa os atalhos abaixo:`
+        );
+    };
+
+    // Garante fallback se o embed for bloqueado silenciosamente pelo navegador/YouTube
+    playerLoadTimer = setTimeout(() => {
+        if (!carregou) {
+            if (loadingEl) loadingEl.classList.remove("is-visible");
+        }
+    }, 6500);
+
     iframeEl.src = embedUrl;
 }
 
@@ -581,6 +681,8 @@ function criarModalPlayer() {
     modal.className = "dapox-player-backdrop";
     modal.setAttribute("role", "dialog");
     modal.setAttribute("aria-modal", "true");
+    modal.setAttribute("aria-hidden", "true");
+    modal.setAttribute("aria-labelledby", "player-anime-title");
 
     modal.innerHTML = `
         <div id="dapox-player-box" class="dapox-player-box">
@@ -589,7 +691,7 @@ function criarModalPlayer() {
                     <span class="dapox-player-kicker">DAPOX PLAYER • VÍDEO OFICIAL</span>
                     <h3 id="player-anime-title" class="dapox-player-title">Título do Anime</h3>
                 </div>
-                <button type="button" id="player-close-btn" class="dapox-player-close" data-sakuga="rebound">✕ Fechar</button>
+                <button type="button" id="player-close-btn" class="dapox-player-close" aria-label="Fechar player" data-sakuga="rebound">✕ Fechar</button>
             </div>
 
             <div class="dapox-player-body">
@@ -603,6 +705,10 @@ function criarModalPlayer() {
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                         allowfullscreen
                     ></iframe>
+
+                    <div id="player-loading" class="dapox-player-loading" aria-live="polite">
+                        <span>A carregar trailer oficial...</span>
+                    </div>
 
                     <div id="player-no-video" class="dapox-player-empty">
                         <p>Este título não possui trailer embutido disponível na API. Podes abrir diretamente no YouTube ou numa das plataformas abaixo:</p>
@@ -640,7 +746,14 @@ function criarModalPlayer() {
         if (e.target === modal) fecharPlayer();
     });
 
-    document.getElementById("player-close-btn").addEventListener("click", fecharPlayer);
+    const closeBtn = document.getElementById("player-close-btn");
+    if (closeBtn) {
+        closeBtn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            fecharPlayer();
+        });
+    }
 
     document.getElementById("player-ep-select").addEventListener("change", (e) => {
         episodioAtivoPlayer = Number(e.target.value);
@@ -684,11 +797,12 @@ async function sincronizarEpisodioNaJornada(anime, numeroEpisodio) {
 }
 
 function abrirPlayerAnime(anime) {
+    ultimoElementoFocoAntesPlayer = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     criarModalPlayer();
     limparEstadoPlayerIframe();
     animeAtivoPlayer = anime;
 
-    const tituloTexto = anime.title.english || anime.title.romaji;
+    const tituloTexto = obterTituloAnime(anime);
     const tituloEncoded = encodeURIComponent(tituloTexto);
     const existente = minhaJornada.find((item) => item.id === anime.id);
     const epInicial = existente && existente.episodiosVistos > 0 ? existente.episodiosVistos : 1;
@@ -698,12 +812,11 @@ function abrirPlayerAnime(anime) {
 
     const modal = document.getElementById("dapox-player-modal");
     const tituloEl = document.getElementById("player-anime-title");
-    const iframeEl = document.getElementById("player-youtube-iframe");
-    const noVideoEl = document.getElementById("player-no-video");
     const fallbackYtEl = document.getElementById("player-fallback-youtube");
     const fallbackDigitalEl = document.getElementById("player-fallback-digital");
     const epSelect = document.getElementById("player-ep-select");
     const feedback = document.getElementById("player-journey-feedback");
+    const closeBtn = document.getElementById("player-close-btn");
 
     const linkAnimesDigital = document.getElementById("ext-link-animesdigital");
     const linkAnimesOnline = document.getElementById("ext-link-animesonline");
@@ -715,7 +828,7 @@ function abrirPlayerAnime(anime) {
     const urlAnimesDigital = "https://animesdigital.org/index/";
     const urlAnimesOnline = `https://animesonline.io/?s=${tituloEncoded}`;
     const urlCrunchy = `https://www.crunchyroll.com/pt-br/search?q=${tituloEncoded}`;
-    const temTrailerYoutube = Boolean(anime.trailer && anime.trailer.site === "youtube" && anime.trailer.id);
+    const temTrailerYoutube = Boolean(anime?.trailer?.site === "youtube" && anime?.trailer?.id);
     const urlYoutubeWatch = temTrailerYoutube
         ? `https://www.youtube.com/watch?v=${encodeURIComponent(anime.trailer.id)}`
         : `https://www.youtube.com/results?search_query=${encodeURIComponent(`${tituloTexto} official trailer`)}`;
@@ -725,13 +838,6 @@ function abrirPlayerAnime(anime) {
     if (linkCrunchy) linkCrunchy.href = urlCrunchy;
     if (fallbackDigitalEl) fallbackDigitalEl.href = urlAnimesDigital;
     if (fallbackYtEl) fallbackYtEl.href = urlYoutubeWatch;
-
-    if (temTrailerYoutube) {
-        carregarTrailerDireto(anime.trailer.id, tituloTexto);
-    } else {
-        if (iframeEl) iframeEl.style.display = "none";
-        if (noVideoEl) noVideoEl.style.display = "flex";
-    }
 
     if (epSelect) {
         epSelect.innerHTML = "";
@@ -744,13 +850,39 @@ function abrirPlayerAnime(anime) {
         epSelect.value = String(episodioAtivoPlayer);
     }
 
-    if (modal) modal.style.display = "flex";
+    if (modal) {
+        modal.classList.add("is-open");
+        modal.setAttribute("aria-hidden", "false");
+        const body = modal.querySelector(".dapox-player-body");
+        if (body) body.scrollTop = 0;
+    }
+
+    if (temTrailerYoutube) {
+        carregarTrailerDireto(anime.trailer.id, tituloTexto);
+    } else {
+        mostrarFallbackPlayer(
+            `Este título ("${tituloTexto}") não possui trailer embutido disponível na API. Podes abrir diretamente no YouTube ou numa das plataformas abaixo:`
+        );
+    }
+
+    if (closeBtn) {
+        setTimeout(() => closeBtn.focus(), 30);
+    }
 }
 
 function fecharPlayer() {
     limparEstadoPlayerIframe();
+    animeAtivoPlayer = null;
     const modal = document.getElementById("dapox-player-modal");
-    if (modal) modal.style.display = "none";
+    if (modal) {
+        modal.classList.remove("is-open");
+        modal.setAttribute("aria-hidden", "true");
+        modal.style.display = "";
+    }
+    if (ultimoElementoFocoAntesPlayer && ultimoElementoFocoAntesPlayer.isConnected) {
+        ultimoElementoFocoAntesPlayer.focus();
+    }
+    ultimoElementoFocoAntesPlayer = null;
 }
 
 /* ---------------------------------------------------------
@@ -954,7 +1086,7 @@ function renderizarCatalogo() {
         : catalogoBase;
 
     const filtrados = origemDados.filter((anime) => {
-        const titulo = anime.title.english || anime.title.romaji || "";
+        const titulo = obterTituloAnime(anime);
         const batePesquisa = !temPesquisa || normalizarTexto(titulo).includes(normalizarTexto(termoPesquisa));
         const bateGenero = correspondeGenero(anime.genres || [], generoAtual);
         return batePesquisa && bateGenero;
@@ -970,14 +1102,14 @@ function renderizarCatalogo() {
     const acessoRapidoAtivo = directModeToggle ? directModeToggle.checked : true;
 
     listaExibir.forEach((anime) => {
-        const tituloTexto = anime.title.english || anime.title.romaji;
+        const tituloTexto = obterTituloAnime(anime);
         const naJornada = minhaJornada.some((item) => item.id === anime.id);
 
         const card = document.createElement("article");
         card.className = "anime-card";
 
         const imagem = document.createElement("img");
-        imagem.src = anime.coverImage.large;
+        imagem.src = anime.coverImage?.large || "";
         imagem.alt = `Capa de ${tituloTexto}`;
         imagem.loading = "lazy";
         imagem.style.cursor = "pointer";
@@ -1009,7 +1141,7 @@ function renderizarCatalogo() {
         btnJornada.type = "button";
         btnJornada.className = "anime-direct-btn";
         btnJornada.setAttribute("data-sakuga", "rebound");
-        btnJornada.textContent = naJornada ? "✓ Na lista" : "+ Jornada";
+        btnJornada.textContent = naJornada ? "✓ Lista" : "+ Jornada";
         btnJornada.addEventListener("click", () => adicionarOuFocarJornada(anime));
         acoesCard.appendChild(btnJornada);
 
@@ -1018,7 +1150,7 @@ function renderizarCatalogo() {
             btnAssistir.type = "button";
             btnAssistir.className = "anime-direct-btn";
             btnAssistir.setAttribute("data-sakuga", "impact");
-            btnAssistir.textContent = "▶ Assistir";
+            btnAssistir.textContent = "▶ Ver";
             btnAssistir.addEventListener("click", () => abrirPlayerAnime(anime));
             acoesCard.appendChild(btnAssistir);
         }
@@ -1174,9 +1306,9 @@ function atualizarLoaderBarra(percentagem) {
     const bubble = animeList.querySelector(".sakuga-meter-bubble");
     if (!wrap || !bubble) return;
 
-    const pct = Math.max(0, Math.min(100, Math.round(percentagem)));
+    const pct = Math.max(4, Math.min(96, Math.round(percentagem)));
     wrap.style.setProperty("--pct", `${pct}%`);
-    bubble.textContent = `${pct}%`;
+    bubble.textContent = `${Math.max(0, Math.min(100, Math.round(percentagem)))}%`;
 }
 
 function pararAnimacaoLoader() {
