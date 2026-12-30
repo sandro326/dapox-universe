@@ -935,6 +935,7 @@ select.desktop-only-control {
 .dapox-player-stage {
     position: relative;
     width: 100%;
+    min-height: 210px;
     aspect-ratio: 16 / 9;
     background: #070710;
     border-radius: 12px;
@@ -943,12 +944,13 @@ select.desktop-only-control {
 }
 
 .dapox-player-iframe {
-    position: absolute;
-    inset: 0;
+    position: relative;
+    display: block;
     width: 100%;
     height: 100%;
+    min-height: 210px;
+    aspect-ratio: 16 / 9;
     border: 0;
-    display: none;
 }
 
 .dapox-player-loading,
@@ -1355,5 +1357,12 @@ select.desktop-only-control {
 
     .dapox-player-body {
         padding: 12px;
+    }
+
+    .dapox-player-stage,
+    .dapox-player-iframe {
+        width: 100% !important;
+        min-height: 200px;
+        aspect-ratio: 16 / 9;
     }
 }
